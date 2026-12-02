@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>禪堂對坐｜百則公案人機問答</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+TC:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部列 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-seal" aria-hidden="true">禪</div>
+        <div class="brand-text">
+          <h1>禪堂對坐</h1>
+          <div class="brand-sub">
+            <span>一盞清茶・百則公案對談</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span class="stat-pill">已印證公案<strong id="koanProgress">0/100</strong></span>
+        <button id="btnCompendium" class="btn" type="button">📜 《問道錄》</button>
+        <button id="btnAudio" class="btn" type="button">🔔 音效：開</button>
+      </div>
+    </header>
+
+    <!-- 雙欄禪堂 -->
+    <main class="hall-layout">
+      <!-- 左側：老禪師茶席與法器 -->
+      <aside id="masterStage" class="master-stage">
+        <div class="portrait-frame">
+          <div class="enso-bg" aria-hidden="true"></div>
+          <div id="soundRipple" class="sound-ripple" aria-hidden="true"></div>
+          <div id="portraitContainer" class="portrait-svg-wrap"></div>
+
+          <div class="incense-burner" title="一炷清香">
+            <div class="smoke-plume">
+              <span class="smoke-wisp"></span>
+              <span class="smoke-wisp"></span>
+              <span class="smoke-wisp"></span>
+            </div>
+            <div class="burner-pot"></div>
+          </div>
+        </div>
+
+        <div class="master-bio">
+          <div class="master-bio-header">
+            <h2 id="masterName">老禪師</h2>
+            <span id="masterSubtitle">一壺清茶・百則公案</span>
+          </div>
+          <p>茶已溫好，隨意坐，想到什麼便說。</p>
+        </div>
+
+        <!-- 禪堂法器：磬聲、木魚與持續靜心伴音 -->
+        <div class="instrument-box">
+          <div class="instrument-title">禪堂清音</div>
+          <div class="instrument-grid">
+            <button id="btnBell" class="instrument-btn" type="button" title="敲響一聲清脆銅磬">
+              🔔 輕敲引磬
+            </button>
+            <button id="btnWoodblock" class="instrument-btn" type="button" title="輕叩一聲空靈木魚">
+              🪵 叩擊木魚
+            </button>
+          </div>
+
+          <div class="ambient-controls">
+            <select id="ambientTrackSelect" class="ambient-select" aria-label="選擇靜心背景音">
+              <option value="guqin">🏔️ 山寺古琴・空靈五聲</option>
+              <option value="rain">🌧️ 禪院聽雨・遠磬</option>
+              <option value="wind">🌲 松風清磬・木魚</option>
+            </select>
+            <div class="ambient-row">
+              <button id="btnAmbient" class="ambient-btn" type="button">
+                🍃 伴音：開
+              </button>
+              <input
+                id="ambientVolume"
+                class="ambient-slider"
+                type="range"
+                min="0"
+                max="100"
+                value="65"
+                title="背景伴音音量"
+                aria-label="背景伴音音量"
+              />
+            </div>
+            <button id="audioUnlockHint" class="audio-unlock-hint" type="button">
+              🎵 點此或頁面任意處，開啟禪堂靜心伴音
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右側：自然人機對談區 -->
+      <section class="dialogue-panel">
+        <div id="chatStream" class="chat-stream">
+          <div class="welcome-bubble">
+            <div class="welcome-author">老禪師</div>
+            <p id="masterGreeting">
+              進來坐吧，外頭風塵大。茶剛溫好，不用客套，心裡有什麼擱不下的事，就直說吧。
+            </p>
+            <div id="starterRow" class="starter-row">
+              <button class="starter-chip" type="button" data-q="最近在想要不要換工作，心裡一直怕選錯會後悔，很煩惱。">
+                最近猶豫要不要換工作，怕選錯會後悔
+              </button>
+              <button class="starter-chip" type="button" data-q="道理我都懂，但心裡就是焦慮停不下來，晚上也睡不好。">
+                道理都懂，可焦慮就是停不下來
+              </button>
+              <button class="starter-chip" type="button" data-q="每天上班下班重複一樣的日子，突然覺得好空虛、沒什麼意義。">
+                每天重複一樣的日子，覺得好空虛
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer-area">
+          <div class="gesture-bar">
+            <button class="gesture-btn" type="button" data-gesture="tea">🍵 奉茶</button>
+            <button class="gesture-btn" type="button" data-gesture="silence">🙏 合十靜默</button>
+            <button id="btnResetChat" class="gesture-btn" type="button">🧹 重新對話</button>
+          </div>
+
+          <form id="askForm" class="input-form">
+            <textarea
+              id="questionInput"
+              rows="1"
+              placeholder="把心裡想說的話告訴老禪師……（Enter 送出，Shift+Enter 換行）"
+            ></textarea>
+            <button id="btnSend" class="btn btn-cinnabar send-btn" type="submit">發話</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 《問道錄》百則公案圖鑑視窗 -->
+  <div id="compendiumModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="compendiumTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2 id="compendiumTitle">《問道錄》百則公案藏</h2>
+        <button class="close-x" type="button" data-close="compendiumModal" aria-label="關閉">×</button>
+      </div>
+
+      <div class="compendium-toolbar">
+        <span id="compendiumSummary" style="font-size: 0.86rem; color: var(--ink-soft);">百則公案藏全卷開放調閱（已於對談印證 0 / 100 則）</span>
+        <div class="compendium-controls">
+          <input id="koanSearch" class="search-input" type="search" placeholder="搜尋公案、大師、關鍵字…" />
+        </div>
+      </div>
+
+      <div id="topicFilterBar" class="topic-filter-bar">
+        <button class="topic-btn active" type="button" data-topic="all">全部百則</button>
+        <button class="topic-btn" type="button" data-topic="選擇">猶豫選擇</button>
+        <button class="topic-btn" type="button" data-topic="焦慮">焦慮內耗</button>
+        <button class="topic-btn" type="button" data-topic="人際">人際委屈</button>
+        <button class="topic-btn" type="button" data-topic="放下">執著放不下</button>
+        <button class="topic-btn" type="button" data-topic="迷茫">生活迷茫</button>
+        <button class="topic-btn" type="button" data-topic="unlocked">對談已印證</button>
+      </div>
+
+      <div id="koanGrid" class="koan-grid"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/koans.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
