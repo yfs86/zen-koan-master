@@ -169,24 +169,127 @@ window.ZenEngine = (function () {
     return greetingRe.test(clean);
   }
 
-  function buildNaturalDemoReply(userText, koan, gesture, intent, turnIndex = 0) {
+  function createNonRepeatingPicker(items) {
+    let bag = [];
+    let lastPicked = null;
+
+    function refill() {
+      bag = items.map((_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (bag.length > 1 && bag[bag.length - 1] === lastPicked) {
+        [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+      }
+    }
+
+    return {
+      next() {
+        if (bag.length === 0) refill();
+        const idx = bag.pop();
+        lastPicked = idx;
+        return items[idx];
+      },
+      reset() {
+        bag = [];
+        lastPicked = null;
+      }
+    };
+  }
+
+  const pickSharpOpening = createNonRepeatingPicker([
+    (s, k) => `「${s}」這事，真正把你困住的不是外頭的局，而是心裡那股「${k.attachments[0]}」。\n\n古德有句醒語：「${k.quote}」`,
+    (s, k) => `話繞到「${s}」，你是不是太想先討一個保證不吃虧的答案了？\n\n且聽這四個字：「${k.quote}」`,
+    (s, k) => `越是在「${s}」裡反覆推敲，念頭就纏得越緊。\n\n不如把這句「${k.quote}」當作一聲響雷，先震斷這團亂麻——`,
+    (s, k) => `「${k.quote}」\n\n面對「${s}」時，人常把「${k.attachments[0]}」抓得太牢，反而連邁步的力氣都耗盡了。`,
+    (s, k) => `你嘴上問著「${s}」，手裡卻還緊攥著「${k.attachments[0]}」不肯鬆，這才叫人進退兩難。`
+  ]);
+
+  const pickGentleOpening = createNonRepeatingPicker([
+    (s, k) => `談起「${s}」，日子裡遇上「${k.attachments[0]}」時，心裡確實很容易越積越沉。`,
+    (s, k) => `「${k.quote}」這句話看著平淡，裡頭其實藏著安頓自己的力量。`,
+    (s, k) => `關於「${s}」，這份心緒許多人都曾走過，不必急著責怪自己還沒想通。`,
+    (s, k) => `「${s}」讓人覺得累，往往是因為我們同時想把「${k.attachments[0]}」扛在肩上。`,
+    (s, k) => `能把「${s}」說出口，心口就已經透進一線光了；古人面對這類心境，留過一句：「${k.quote}」`
+  ]);
+
+  const pickCalmOpening = createNonRepeatingPicker([
+    (s, k) => `「${s}」這念頭，想來已經在你心裡打轉好一陣子了吧。`,
+    (s, k) => `說到「${s}」，倒讓我想起古人的一句點撥：「${k.quote}」`,
+    (s, k) => `有時「${s}」之所以磨人，只因我們太想靠頭腦去算準還未發生的事。`,
+    (s, k) => `「${k.quote}」\n\n這句話放在「${s}」上，或許正是為了破開眼前那層「${k.attachments[0]}」。`,
+    (s, k) => `人一陷進「${k.attachments[0]}」裡，看「${s}」自然處處像死結。`
+  ]);
+
+  const pickClosing = createNonRepeatingPicker([
+    () => `若暫時不去算輸贏對錯，現在這一步你打算怎麼走？`,
+    () => `把視線從遠處的擔憂收回來看看此刻，心反而能定下來。`,
+    () => `給自己一點留白與餘地，不必每一件事都立刻分出高下。`,
+    () => `試著放慢半拍，答案常會在不那麼用力的時候浮現。`,
+    () => `路還沒走完，先把肩上多餘的包袱卸下，腳步才會輕快。`,
+    () => `今晚別再跟自己過不去了，先照顧好眼前的呼吸與作息。`,
+    (k) => `如果拿掉「${k.attachments[0]}」這道濾鏡，事情原本的模樣是什麼？`,
+    () => `有些結不是用力扯開的，看清它原來的樣子，它自己就會鬆。`,
+    () => ``,
+    () => ``
+  ]);
+
+  const pickTeaReply = createNonRepeatingPicker([
+    (k) => `謝謝你的心意。手裡捧著這股溫熱，正好把剛才懸在半空的事暫時放一旁。\n\n${k.essence}`,
+    (k) => `好，接過這份溫情。${k.essence} 這會兒什麼都不必急著盤算。`,
+    (k) => `有心了。能停下來替自己也替人斟一盞熱湯，心境就已經安穩一半——${k.essence}`
+  ]);
+
+  const pickSilenceReply = createNonRepeatingPicker([
+    (k) => `能這樣安靜地留白片刻，往往勝過說上千言萬語。\n\n${k.essence}`,
+    (k) => `不急著開口辯解，也不急著討個答案——${k.essence} 這份安靜本身就是回答。`,
+    (k) => `……（輕點頭）有些體會本來就不在字句裡。${k.essence}`
+  ]);
+
+  const pickExplainReply = createNonRepeatingPicker([
+    (k) => `好，那我講得更直白些。\n\n關鍵其實就在這句：「${k.essence}」\n\n回頭對照自己最近的處境，是不是正被「${k.attachments[0]}」牽著走？想看古人原本的對答，可以點下方指引細讀。`,
+    (k) => `換句白話說：${k.essence}\n\n它要點醒的正是我們心裡那個「${k.attachments[0]}」。若想了解前因後果，下方也有公案原典可以展開。`
+  ]);
+
+  const pickAnotherReply = createNonRepeatingPicker([
+    (k) => `好，我們換個角度來看這件事。\n\n「${k.quote}」——${k.essence}\n\n換這層眼光去看，有沒有多一分鬆動？`,
+    (k) => `那再看另一種體會：「${k.quote}」\n\n${k.essence} 有時候換一扇窗往外看，風景就不同了。`
+  ]);
+
+  const pickPushbackReply = createNonRepeatingPicker([
+    (k) => `我聽得出來，道理都擺在眼前，真要自己跨過去卻沒那麼容易，心裡還是會拉扯。\n\n不用逼自己一口氣想通。${k.essence} 今天能看見「${k.attachments[0]}」正拉住你，就已經鬆開一半了。`,
+    (k) => `確實，旁人說得輕巧，身在其中的煎熬只有自己知道。\n\n先不急著做決定，記得這層意思就好：${k.essence}`
+  ]);
+
+  function resetReplyPickers() {
+    pickSharpOpening.reset();
+    pickGentleOpening.reset();
+    pickCalmOpening.reset();
+    pickClosing.reset();
+    pickTeaReply.reset();
+    pickSilenceReply.reset();
+    pickExplainReply.reset();
+    pickAnotherReply.reset();
+    pickPushbackReply.reset();
+  }
+
+  function buildNaturalDemoReply(userText, koan, gesture, intent) {
     if (gesture === "奉茶") {
-      return `謝謝你這份心意。端起這碗熱氣，把剛才心裡急著想的事先擱在手邊一旁，不用急著翻找答案。\n\n${koan.essence} 這一刻手裡暖著，心也跟著踏實幾分吧。`;
+      return pickTeaReply.next()(koan);
     }
     if (gesture === "靜默") {
-      return `能安靜地留白片刻，往往勝過說上千言萬語。\n\n${koan.essence} 原來不用急著辯解或決定時，心裡那股浮躁自己就退下去了。`;
+      return pickSilenceReply.next()(koan);
     }
 
     if (intent === "explain") {
-      return `好，那我講得更直白些。\n\n其實關鍵就在這句：「${koan.essence}」\n\n你回頭看自己最近的煩惱，是不是也正被「${koan.attachments[0]}」牽著鼻子走？想了解古人原本的經過，可以點開下方典故細看。`;
+      return pickExplainReply.next()(koan);
     }
-
     if (intent === "another") {
-      return `好，我們換個角度來看這件事。\n\n「${koan.quote}」——${koan.essence}\n\n聽進這層意思後，對你眼前的卡關，有沒有多一分鬆動？`;
+      return pickAnotherReply.next()(koan);
     }
-
     if (intent === "pushback") {
-      return `我聽得出來，道理都擺在眼前，真要自己跨過去卻沒那麼容易，心裡還是會拉扯。\n\n不用逼自己一口氣想通。${koan.essence} 今天能看見「${koan.attachments[0]}」正在拉住你，就已經鬆開一半了。`;
+      return pickPushbackReply.next()(koan);
     }
 
     const snippet = extractSnippet(userText);
@@ -196,40 +299,26 @@ window.ZenEngine = (function () {
       return `既然提到了這份念頭，「${koan.quote}」這句話最切中要害。\n\n${koan.essence} 若想重溫原本的機鋒對答，可以點下方公案指引細讀；讀完你最有感觸的是哪一句？`;
     }
 
-    const variant = turnIndex % 3;
+    const opening = koan.tone === "sharp"
+      ? pickSharpOpening.next()(snippet, koan)
+      : koan.tone === "gentle"
+        ? pickGentleOpening.next()(snippet, koan)
+        : pickCalmOpening.next()(snippet, koan);
 
-    if (koan.tone === "sharp") {
-      const sharpReplies = [
-        `聽你講著「${snippet}」，真正把你困住的往往不是外頭發生的事，而是心裡那股「${koan.attachments[0]}」。\n\n古德有句醒人之語：「${koan.quote}」\n${koan.essence} 若現在暫時不准自己在腦中兜圈子，你願意先鬆開哪一頭？`,
-        `話說到「${snippet}」，你是不是太想先討一個保證不吃虧的答案了？\n\n「${koan.quote}」——${koan.essence} 路還沒走，先把肩上的包袱往地上一放，腳步才邁得開。`,
-        `你越是在「${snippet}」裡反覆推敲，念頭就纏得越緊。\n\n不如把這句「${koan.quote}」當作一聲當頭棒喝：${koan.essence}`
-      ];
-      return sharpReplies[variant];
-    }
-
-    if (koan.tone === "gentle") {
-      const gentleReplies = [
-        `聽你提到「${snippet}」，日子裡遇到「${koan.attachments[0]}」時，人確實很容易越想越沉。\n\n其實${koan.essence} 不必一下子把整個人生想透，先把眼前這一步走穩就好。`,
-        `明白你對「${snippet}」的掛懷。「${koan.quote}」這四字看著平常，裡頭藏著安頓自己的力量。\n\n${koan.essence} 今晚別再跟自己過不去了。`,
-        `「${snippet}」這份心情，其實許多人都曾走過。\n\n${koan.essence} 給自己一點留白與餘地，不必每一件事都立刻分出高下。`
-      ];
-      return gentleReplies[variant];
-    }
-
-    const calmReplies = [
-      `聽你說著「${snippet}」，心裡頭肯定繞了好幾圈了吧。\n\n面對「${koan.attachments[0]}」時，${koan.essence} 你覺得眼前這件事，真有你想得那麼無路可走嗎？`,
-      `你講到「${snippet}」，讓我想到一句話：「${koan.quote}」\n\n${koan.essence} 把視線從遠處的擔憂收回來看看此刻，心反而能定下來。`,
-      `有時候「${snippet}」之所以磨人，只因我們太想靠頭腦去控制還未發生的事。\n\n${koan.essence} 試著放慢半拍，答案往往會在不那麼用力的時候浮現。`
-    ];
-    return calmReplies[variant];
+    const closing = pickClosing.next()(koan);
+    return closing
+      ? `${opening}\n\n${koan.essence} ${closing}`
+      : `${opening}\n\n${koan.essence}`;
   }
 
   function runDemoMode({ userText, gesture, seenKoanIds, sessionUsedKoanIds, lastKoan, history }) {
+    if (!history || history.length === 0) {
+      resetReplyPickers();
+    }
     let koan = null;
     let mood = "calm";
     const intent = gesture ? "gesture" : detectConversationalIntent(userText, lastKoan);
     const usedSet = new Set(sessionUsedKoanIds || []);
-    const turnIndex = Math.floor((history || []).length / 2);
 
     const baseExcludes = new Set([...(sessionUsedKoanIds || [])]);
     if (lastKoan && lastKoan.id) baseExcludes.add(lastKoan.id);
@@ -314,7 +403,7 @@ window.ZenEngine = (function () {
 
     return {
       mode: "local",
-      reply: buildNaturalDemoReply(userText, koan, gesture, intent, turnIndex),
+      reply: buildNaturalDemoReply(userText, koan, gesture, intent),
       koan,
       relatedKoans,
       mood
