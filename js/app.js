@@ -11,6 +11,7 @@
 
   let state = loadState();
   let conversationHistory = [];
+  let sessionUsedKoanIds = [];
   let lastKoan = null;
   let isBusy = false;
   let compendiumTopic = "all";
@@ -271,16 +272,20 @@
       card.appendChild(topicRow);
     }
 
-    // 有契機公案時，顯示低調公案印記與延伸閱讀
+    // 有契機公案時，在對話下方附上明確指引讓測試者點擊查閱公案原典
     if (result.koan) {
       lastKoan = result.koan;
+      if (!sessionUsedKoanIds.includes(result.koan.id)) {
+        sessionUsedKoanIds.push(result.koan.id);
+      }
+
       const sealRow = document.createElement("div");
       sealRow.className = "koan-seal-row";
 
       const sealBtn = document.createElement("button");
       sealBtn.type = "button";
       sealBtn.className = "koan-seal-btn";
-      sealBtn.textContent = `印・〈${result.koan.title}〉${result.koan.source} ▾ 觀原典`;
+      sealBtn.textContent = `📖 欲了解此語背後的古人公案？點此查閱〈${result.koan.title}〉（${result.koan.source}） ▾`;
       sealRow.appendChild(sealBtn);
       card.appendChild(sealRow);
 
@@ -293,7 +298,7 @@
         </div>
         <div class="koan-drawer-quote">「${escapeHtml(result.koan.quote)}」</div>
         <p>${escapeHtml(result.koan.story)}</p>
-        <div class="koan-drawer-essence">心法：${escapeHtml(result.koan.essence)}</div>
+        <div class="koan-drawer-essence">破執心法：${escapeHtml(result.koan.essence)}</div>
       `;
 
       if (Array.isArray(result.relatedKoans) && result.relatedKoans.length > 0) {
@@ -318,8 +323,8 @@
       sealBtn.addEventListener("click", () => {
         const opened = drawer.classList.toggle("open");
         sealBtn.textContent = opened
-          ? `印・〈${result.koan.title}〉${result.koan.source} ▴ 收起`
-          : `印・〈${result.koan.title}〉${result.koan.source} ▾ 觀原典`;
+          ? `📖 收起公案原典〈${result.koan.title}〉 ▴`
+          : `📖 欲了解此語背後的古人公案？點此查閱〈${result.koan.title}〉（${result.koan.source}） ▾`;
         window.ZenAudio.playWoodblock(0.6);
         scrollToBottom();
       });
@@ -374,6 +379,7 @@
         history: conversationHistory,
         gesture: gestureInfo ? gestureInfo.code : null,
         seenKoanIds,
+        sessionUsedKoanIds,
         lastKoan
       });
 
@@ -496,6 +502,7 @@
 
   function resetChat() {
     conversationHistory = [];
+    sessionUsedKoanIds = [];
     lastKoan = null;
     const children = Array.from(el.chatStream.children);
     children.slice(1).forEach((node) => node.remove());
@@ -507,7 +514,7 @@
     triggerRipple();
     ensureAudioUnlocked();
     window.ZenAudio.playBell(0.8);
-    showToast("茶湯已重新斟滿");
+    showToast("已重新開始這場對話");
   }
 
   function bindEvents() {

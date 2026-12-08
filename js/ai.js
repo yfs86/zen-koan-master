@@ -62,7 +62,12 @@ window.ZenEngine = (function () {
     const seenSet = new Set(seenKoanIds || []);
     const excludeSet = new Set(excludeIds || []);
 
-    const scored = window.ZEN_KOANS.filter((k) => !excludeSet.has(k.id)).map((koan) => {
+    let pool = window.ZEN_KOANS.filter((k) => !excludeSet.has(k.id));
+    if (pool.length === 0) {
+      pool = window.ZEN_KOANS;
+    }
+
+    const scored = pool.map((koan) => {
       let score = 0;
       for (const kw of koan.keywords) {
         if (clean.includes(kw)) {
@@ -99,7 +104,7 @@ window.ZenEngine = (function () {
     return retrieveRelevantKoansWithScores(text, seenKoanIds, topN, excludeIds).map((item) => item.koan);
   }
 
-  function normalizeBackendResult(data, fallbackText, seenKoanIds) {
+  function normalizeBackendResult(data, fallbackText, seenKoanIds, sessionUsedKoanIds) {
     const rawKoanId = data ? data.koan_id : null;
     const explicitlyNoKoan = rawKoanId === null || rawKoanId === "" || rawKoanId === "null";
 
@@ -109,7 +114,8 @@ window.ZenEngine = (function () {
     if (!explicitlyNoKoan) {
       koan = findKoanById(rawKoanId);
       if (koan) {
-        relatedKoans = retrieveRelevantKoans(fallbackText, seenKoanIds, 2, [koan.id]);
+        const excludeIds = Array.from(new Set([...(sessionUsedKoanIds || []), koan.id]));
+        relatedKoans = retrieveRelevantKoans(fallbackText, seenKoanIds, 2, excludeIds);
       }
     }
 
@@ -163,65 +169,95 @@ window.ZenEngine = (function () {
     return greetingRe.test(clean);
   }
 
-  function buildNaturalDemoReply(userText, koan, gesture, intent) {
+  function buildNaturalDemoReply(userText, koan, gesture, intent, turnIndex = 0) {
     if (gesture === "奉茶") {
-      return `好，謝謝這碗熱茶。你看茶煙慢慢散開，剛才懸在心頭的事，不妨先放在茶盤旁邊歇一歇。\n\n《${koan.source}》裡記過〈${koan.title}〉：${koan.story}\n\n這會兒茶還溫著，喝完這口，心裡是不是靜了幾分？`;
+      return `謝謝你這份心意。端起這碗熱氣，把剛才心裡急著想的事先擱在手邊一旁，不用急著翻找答案。\n\n${koan.essence} 這一刻手裡暖著，心也跟著踏實幾分吧。`;
     }
     if (gesture === "靜默") {
-      return `能這樣安靜對坐片刻，往往勝過千言萬語。\n\n想起〈${koan.title}〉那則公案：${koan.story}\n\n有時候不用急著給自己找答案，安靜坐著的這一刻，心本來就是清明的。`;
+      return `能安靜地留白片刻，往往勝過說上千言萬語。\n\n${koan.essence} 原來不用急著辯解或決定時，心裡那股浮躁自己就退下去了。`;
     }
 
     if (intent === "explain") {
-      return `好，那我講白一點給你聽。\n\n剛才提到的〈${koan.title}〉，講的是這件事：${koan.story}\n\n說穿了，古人其實是在提醒我們：${koan.essence}你回頭對照一下自己最近的煩惱，是不是也正卡在「${koan.attachments[0]}」這一關上？`;
+      return `好，那我講得更直白些。\n\n其實關鍵就在這句：「${koan.essence}」\n\n你回頭看自己最近的煩惱，是不是也正被「${koan.attachments[0]}」牽著鼻子走？想了解古人原本的經過，可以點開下方典故細看。`;
     }
 
     if (intent === "another") {
-      return `那就換一盞茶，再聽聽〈${koan.title}〉吧。\n\n${koan.story}\n\n${koan.master}留下那句「${koan.quote}」，其實正是在講：${koan.essence}聽完這一則，對你眼前的事有沒有多一分鬆動？`;
+      return `好，我們換個角度來看這件事。\n\n「${koan.quote}」——${koan.essence}\n\n聽進這層意思後，對你眼前的卡關，有沒有多一分鬆動？`;
     }
 
     if (intent === "pushback") {
-      return `我聽得出來，道理都擺在眼前，真要自己走過去卻沒那麼容易，心裡還是會拉扯、還是會痛。\n\n不過你可以聽聽〈${koan.title}〉：${koan.story}\n\n${koan.essence}不用逼自己一下子想通，今天能看見那份「${koan.attachments[0]}」正在拉住你，就已經鬆開一半了。`;
+      return `我聽得出來，道理都擺在眼前，真要自己跨過去卻沒那麼容易，心裡還是會拉扯。\n\n不用逼自己一口氣想通。${koan.essence} 今天能看見「${koan.attachments[0]}」正在拉住你，就已經鬆開一半了。`;
     }
 
     const snippet = extractSnippet(userText);
     const directMention = userText.includes(koan.title);
 
     if (directMention) {
-      return `原來你想聊聊〈${koan.title}〉。\n\n${koan.story}\n\n這則公案最打動人的地方，就在「${koan.quote}」這句話裡——${koan.essence}你讀到這則公案時，心裡最先浮現的是哪一段？`;
+      return `既然提到了這份念頭，「${koan.quote}」這句話最切中要害。\n\n${koan.essence} 若想重溫原本的機鋒對答，可以點下方公案指引細讀；讀完你最有感觸的是哪一句？`;
     }
 
+    const variant = turnIndex % 3;
+
     if (koan.tone === "sharp") {
-      return `聽你講著「${snippet}」，老僧倒覺得，此刻真正把你困住的，並不全是外頭發生的事，而是心裡那股「${koan.attachments[0]}」。\n\n〈${koan.title}〉裡，${koan.master}曾直截了當地留下一句：「${koan.quote}」\n\n${koan.story}——${koan.essence}若這會兒不准你繼續在腦中兜圈子，你打算先放下哪一頭？`;
+      const sharpReplies = [
+        `聽你講著「${snippet}」，真正把你困住的往往不是外頭發生的事，而是心裡那股「${koan.attachments[0]}」。\n\n古德有句醒人之語：「${koan.quote}」\n${koan.essence} 若現在暫時不准自己在腦中兜圈子，你願意先鬆開哪一頭？`,
+        `話說到「${snippet}」，你是不是太想先討一個保證不吃虧的答案了？\n\n「${koan.quote}」——${koan.essence} 路還沒走，先把肩上的包袱往地上一放，腳步才邁得開。`,
+        `你越是在「${snippet}」裡反覆推敲，念頭就纏得越緊。\n\n不如把這句「${koan.quote}」當作一聲當頭棒喝：${koan.essence}`
+      ];
+      return sharpReplies[variant];
     }
 
     if (koan.tone === "gentle") {
-      return `聽你提到「${snippet}」，這份心情我懂。日子裡遇到「${koan.attachments[0]}」時，人很容易越想越沉。\n\n〈${koan.title}〉裡記載過這樣一段話：${koan.story}\n\n「${koan.quote}」——${koan.essence}先把這句放在心上，今晚別再為難自己了。`;
+      const gentleReplies = [
+        `聽你提到「${snippet}」，日子裡遇到「${koan.attachments[0]}」時，人確實很容易越想越沉。\n\n其實${koan.essence} 不必一下子把整個人生想透，先把眼前這一步走穩就好。`,
+        `明白你對「${snippet}」的掛懷。「${koan.quote}」這四字看著平常，裡頭藏著安頓自己的力量。\n\n${koan.essence} 今晚別再跟自己過不去了。`,
+        `「${snippet}」這份心情，其實許多人都曾走過。\n\n${koan.essence} 給自己一點留白與餘地，不必每一件事都立刻分出高下。`
+      ];
+      return gentleReplies[variant];
     }
 
-    return `聽你說著「${snippet}」，心裡頭肯定繞了好幾圈了吧。\n\n以前〈${koan.title}〉也有過相似的一幕：${koan.story}\n\n古人點破的正是「${koan.attachments[0]}」：${koan.essence}坐下來喝口茶，你覺得眼前這件事，真有你想得那麼無路可走嗎？`;
+    const calmReplies = [
+      `聽你說著「${snippet}」，心裡頭肯定繞了好幾圈了吧。\n\n面對「${koan.attachments[0]}」時，${koan.essence} 你覺得眼前這件事，真有你想得那麼無路可走嗎？`,
+      `你講到「${snippet}」，讓我想到一句話：「${koan.quote}」\n\n${koan.essence} 把視線從遠處的擔憂收回來看看此刻，心反而能定下來。`,
+      `有時候「${snippet}」之所以磨人，只因我們太想靠頭腦去控制還未發生的事。\n\n${koan.essence} 試著放慢半拍，答案往往會在不那麼用力的時候浮現。`
+    ];
+    return calmReplies[variant];
   }
 
-  function runDemoMode({ userText, gesture, seenKoanIds, lastKoan, history }) {
+  function runDemoMode({ userText, gesture, seenKoanIds, sessionUsedKoanIds, lastKoan, history }) {
     let koan = null;
     let mood = "calm";
     const intent = gesture ? "gesture" : detectConversationalIntent(userText, lastKoan);
+    const usedSet = new Set(sessionUsedKoanIds || []);
+    const turnIndex = Math.floor((history || []).length / 2);
+
+    const baseExcludes = new Set([...(sessionUsedKoanIds || [])]);
+    if (lastKoan && lastKoan.id) baseExcludes.add(lastKoan.id);
+    const excludeArr = Array.from(baseExcludes);
+
+    // 檢查使用者是否直接點名某則公案標題
+    const explicitKoan = window.ZEN_KOANS.find((k) => userText.includes(k.title)) || null;
 
     if (gesture === "奉茶") {
       const pool = ["k100", "k07", "k64", "k50", "k74", "k92"];
-      const picked = pool.find((id) => !(seenKoanIds || []).includes(id)) || pool[Math.floor(Math.random() * pool.length)];
+      const unusedInSession = pool.filter((id) => !usedSet.has(id));
+      const candidates = unusedInSession.length > 0 ? unusedInSession : pool;
+      const picked = candidates.find((id) => !(seenKoanIds || []).includes(id)) || candidates[Math.floor(Math.random() * candidates.length)];
       koan = findKoanById(picked);
       mood = "tea";
     } else if (gesture === "靜默") {
       const pool = ["k06", "k32", "k41", "k71", "k76", "k93"];
-      const picked = pool.find((id) => !(seenKoanIds || []).includes(id)) || pool[Math.floor(Math.random() * pool.length)];
+      const unusedInSession = pool.filter((id) => !usedSet.has(id));
+      const candidates = unusedInSession.length > 0 ? unusedInSession : pool;
+      const picked = candidates.find((id) => !(seenKoanIds || []).includes(id)) || candidates[Math.floor(Math.random() * candidates.length)];
       koan = findKoanById(picked);
       mood = "smile";
     } else if (isCasualGreeting(userText)) {
       const clean = (userText || "").trim();
       const isThanks = /(謝|感謝|受教|明白|了解)/.test(clean);
       const reply = isThanks
-        ? "不客氣，喝口茶慢慢走便是。心裡若還有什麼忽然想起的事，隨時坐下來再聊。"
-        : "來了？坐吧，外頭天色正好。今天心裡有什麼擱著的事，還是單純想找個人說說話？";
+        ? "不客氣，慢慢走便是。往後心裡若還有什麼想起的事，隨時再來聊聊。"
+        : "來了？外頭天色正好。今天心裡有什麼擱著的事，還是單純想找個人說說話？";
       return {
         mode: "local",
         reply,
@@ -229,24 +265,25 @@ window.ZenEngine = (function () {
         relatedKoans: [],
         mood: "smile"
       };
+    } else if (explicitKoan) {
+      koan = explicitKoan;
+      mood = koan.tone === "sharp" ? "sharp" : koan.tone === "gentle" ? "tea" : "calm";
     } else if (intent === "explain" && lastKoan) {
       koan = lastKoan;
       mood = "calm";
     } else if (intent === "another" || intent === "pushback") {
       const prevUserTurn = [...(history || [])].reverse().find((h) => h.role === "user");
       const topicText = prevUserTurn ? `${prevUserTurn.text} ${userText}` : userText;
-      const exclude = lastKoan ? [lastKoan.id] : [];
-      koan = retrieveRelevantKoans(topicText, seenKoanIds, 1, exclude)[0];
+      koan = retrieveRelevantKoans(topicText, seenKoanIds, 1, excludeArr)[0];
       mood = koan.tone === "sharp" ? "sharp" : koan.tone === "gentle" ? "tea" : "calm";
     } else {
-      const exclude = lastKoan ? [lastKoan.id] : [];
-      const candidates = retrieveRelevantKoansWithScores(userText, seenKoanIds, 1, exclude);
+      const candidates = retrieveRelevantKoansWithScores(userText, seenKoanIds, 1, excludeArr);
       const top = candidates[0];
 
       if (!top || top.matchScore < 2.2) {
         return {
           mode: "local",
-          reply: "老僧聽著呢。不過這幾句說得有些簡短，我還沒聽清真正壓在你心頭的是哪一塊——是工作上的去留、人與人之間的委屈，還是心裡莫名靜不下來？\n\n若方便，多跟我聊聊前因後果；或者也可以點下方幾個常見的心事起頭，我再幫你找找契機的古人公案。",
+          reply: "老僧聽著呢。不過這幾句說得有些簡短，我還沒聽清真正壓在你心頭的是哪一塊——是工作上的去留、人與人之間的委屈，還是心裡莫名靜不下來？\n\n若方便，多跟我聊聊前因後果；或者也可以點下方幾個常見的心事起頭，我再陪你順著聊下去。",
           koan: null,
           relatedKoans: [],
           isLowConfidence: true,
@@ -272,11 +309,12 @@ window.ZenEngine = (function () {
       }
     }
 
-    const relatedKoans = retrieveRelevantKoans(userText, seenKoanIds, 2, [koan.id]);
+    const relatedExcludes = Array.from(new Set([...excludeArr, koan.id]));
+    const relatedKoans = retrieveRelevantKoans(userText, seenKoanIds, 2, relatedExcludes);
 
     return {
       mode: "local",
-      reply: buildNaturalDemoReply(userText, koan, gesture, intent),
+      reply: buildNaturalDemoReply(userText, koan, gesture, intent, turnIndex),
       koan,
       relatedKoans,
       mood
@@ -307,6 +345,7 @@ window.ZenEngine = (function () {
     const history = options.history || [];
     const gesture = options.gesture || null;
     const seenKoanIds = options.seenKoanIds || [];
+    const sessionUsedKoanIds = options.sessionUsedKoanIds || [];
     const lastKoan = options.lastKoan || null;
 
     if (isHttpOrigin() && backendAiAvailable !== false) {
@@ -318,18 +357,19 @@ window.ZenEngine = (function () {
             userText,
             history: history.slice(-12),
             gesture,
-            seenKoanIds
+            seenKoanIds,
+            sessionUsedKoanIds
           })
         });
 
         if (res.status === 429) {
-          throw new Error("今晚來問道的人較多，請稍歇一盞茶的時間再發話。");
+          throw new Error("今晚來問道的人較多，請稍歇片刻再發話。");
         }
 
         if (res.ok) {
           const data = await res.json();
           backendAiAvailable = true;
-          return normalizeBackendResult(data, userText, seenKoanIds);
+          return normalizeBackendResult(data, userText, seenKoanIds, sessionUsedKoanIds);
         }
 
         // 若後端未配置金鑰或靜態託管無 serverless function，無縫降級為本地引擎
@@ -337,14 +377,14 @@ window.ZenEngine = (function () {
           backendAiAvailable = false;
         }
       } catch (err) {
-        if (err && err.message && err.message.includes("一盞茶")) {
+        if (err && err.message && err.message.includes("稍歇")) {
           throw err;
         }
       }
     }
 
     await new Promise((resolve) => setTimeout(resolve, 340));
-    return runDemoMode({ userText, gesture, seenKoanIds, lastKoan, history });
+    return runDemoMode({ userText, gesture, seenKoanIds, sessionUsedKoanIds, lastKoan, history });
   }
 
   return {

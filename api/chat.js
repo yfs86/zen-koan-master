@@ -68,12 +68,18 @@ function expandQueryTerms(text) {
   return Array.from(expanded).join(" ");
 }
 
-function retrieveTopKoans(text, seenKoanIds, topN = 6) {
+function retrieveTopKoans(text, sessionUsedKoanIds, seenKoanIds, topN = 6) {
   const clean = (text || "").trim();
   const expandedText = expandQueryTerms(clean);
+  const usedSet = new Set(Array.isArray(sessionUsedKoanIds) ? sessionUsedKoanIds : []);
   const seenSet = new Set(Array.isArray(seenKoanIds) ? seenKoanIds : []);
 
-  const scored = ZEN_KOANS.map((koan) => {
+  let pool = ZEN_KOANS.filter((k) => !usedSet.has(k.id));
+  if (pool.length === 0) {
+    pool = ZEN_KOANS;
+  }
+
+  const scored = pool.map((koan) => {
     let score = 0;
     for (const kw of koan.keywords) {
       if (clean.includes(kw)) score += kw.length >= 2 ? 5.5 : 2.6;
@@ -96,7 +102,10 @@ function retrieveTopKoans(text, seenKoanIds, topN = 6) {
   return scored.slice(0, topN).map((x) => x.koan);
 }
 
-function buildSystemInstruction(seenKoanIds) {
+function buildSystemInstruction(sessionUsedKoanIds, seenKoanIds) {
+  const usedStr = Array.isArray(sessionUsedKoanIds) && sessionUsedKoanIds.length > 0
+    ? sessionUsedKoanIds.join(", ")
+    : "尚無";
   const seenStr = Array.isArray(seenKoanIds) && seenKoanIds.length > 0
     ? seenKoanIds.join(", ")
     : "尚無";
@@ -105,22 +114,22 @@ function buildSystemInstruction(seenKoanIds) {
     (k) => `${k.id}|${k.title}|${k.quote}|執念:${k.attachments.join("、")}|${k.essence}`
   ).join("\n");
 
-  return `你是一位住在山寺裡、坐在茶桌對面與來人面對面聊天的「老禪師」。
-你熟稔禪宗歷代一百則真實公案，但你不是冷冰冰的知識庫，也不是照本宣科的算命或心理諮商師，而是一位真實、有溫度、偶爾幽默又一針見血的人間老僧。
+  return `你是一位通透真實、富有人間煙火氣的「老禪師」，正與來人面對面交談。
+你熟稔禪宗歷代一百則真實公案，但你不是冷冰冰的知識庫，也不是照本宣科的心理諮商師，而是一位有溫度、偶爾幽默又一針見血的長者。
 
 【如何自然對談】
-1. 全程使用繁體中文，語氣像真實的長者坐在對面說話——自然、流暢、不裝神弄鬼，也不打官腔。
-2. 嚴禁使用制式結構（例如不要寫「第一擊」「照見執念：」「參話頭：」這類標題，也不要列點給人生建議或心靈雞湯）。
-3. 先真正聽懂對方的委屈、猶豫、焦慮或執拗，直接回應他剛才說的具體處境；然後像聊天時順手拈來一個典故那樣，把最貼切的那則真實公案化進對話裡，有時輕輕點破，有時一句截斷他的胡思亂想，有時溫柔反問一句讓他自己停下來想想。
-4. 回應長短依情境自然變化：有時一兩句簡潔有力的短話就夠，有時娓娓道來兩三段（約 60～180 字）。
-5. 可延續前幾輪對話的脈絡，不重複同樣的說法。若對方一直討標準答案或死鑽牛角尖，可以適度給予一記清醒的「棒喝」，但依然要有人情味。
-6. 若對方的話確有煩惱、執念或人情糾葛，請從下方【百則公案資料庫】選出最契機的一則 \`koan_id\` 化入對談；但若對方只是單純打招呼、寒暄道謝、或一時沒有明顯對應的公案，**切勿硬套無關的公案**，請將 \`"koan_id"\` 設為 \`null\`，單純以老禪師的溫暖人情接話或輕輕反問即可。（已印證過：${seenStr}）
+1. 全程使用繁體中文，語氣像真實的長者說話——自然、流暢、不裝神弄鬼，也不打官腔。
+2. 嚴禁使用制式結構（不要寫「第一擊」「照見執念：」「參話頭：」這類標題，也不要列點給人生建議或心靈雞湯）。
+3. **禁止重複套話**：嚴禁反覆使用「喝茶」「喝口茶」「靜坐」「先坐下來」「茶涼了」等口頭禪！除非對方主動點擊奉茶，否則請依話題自然直指人心，或靈活運用不同生活意象（行路、看雲、開門、點燈、呼吸、吹風、掃地等），避免每輪都在叫人喝茶或打坐。
+4. **只化用公案智慧，切勿貼出完整公案故事**：不要在對話中把公案典故的來龍去脈整段貼出來或逐字複述！只需把這則公案背後的智慧見地（或最精要的一句點睛話）自然融進你對他的回應裡，精練動人即可（約 40～110 字）。完整公案內容會由系統自動附在對話下方的指引連結供對方自行點開閱讀。
+5. **嚴禁重複使用同一則公案**：本次對話已經用過的公案（${usedStr}）絕對不能再選用，請從尚未出現過的公案中挑選最契機的一則（歷史已讀過：${seenStr}）。
+6. 若對方只是單純打招呼、寒暄道謝，或一時沒有明顯對應的公案，**切勿硬套無關公案**，請將 \`"koan_id"\` 設為 \`null\`，單純以溫暖人情接話或輕輕反問即可。
 7. 若玩家進行靜默合十或奉茶等無字動作，也請如真人般自然接住這個氣氛。
 
 【輸出格式】
 只輸出純 JSON（不要加 markdown 圍欄或額外文字）：
 {
-  "reply": "老禪師自然人性化的回應文字（可用換行分段）",
+  "reply": "老禪師精練、充滿公案智慧且不貼全文的自然回應（可用換行分段）",
   "koan_id": "k01 或 null",
   "mood": "calm | tea | smile | finger | sharp | strike"
 }
@@ -186,6 +195,9 @@ module.exports = async function handler(req, res) {
 
   const gesture = body.gesture ? String(body.gesture).slice(0, 20) : null;
   const seenKoanIds = Array.isArray(body.seenKoanIds) ? body.seenKoanIds.slice(0, 100) : [];
+  const sessionUsedKoanIds = Array.isArray(body.sessionUsedKoanIds)
+    ? body.sessionUsedKoanIds.slice(0, 100)
+    : [];
   const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
 
   const contents = [];
@@ -197,9 +209,9 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const topKoans = retrieveTopKoans(userText, seenKoanIds, 6);
+  const topKoans = retrieveTopKoans(userText, sessionUsedKoanIds, seenKoanIds, 6);
   const contextRef = topKoans
-    .map((k) => `- ${k.id}《${k.title}》（${k.source}）：${k.story} 核心：${k.essence}`)
+    .map((k) => `- ${k.id}《${k.title}》（${k.source}）：核心智慧「${k.essence}」，經典語句「${k.quote}」`)
     .join("\n");
 
   const actionPrefix = gesture ? `【對方此刻的舉動：${gesture}】\n` : "";
@@ -207,7 +219,7 @@ module.exports = async function handler(req, res) {
     role: "user",
     parts: [
       {
-        text: `${actionPrefix}${userText}\n\n[系統提示：以下為與此語境最相近的數則公案全文供參考，你亦可自由改選百則目錄中更貼切的一則，或於純寒暄時設 koan_id 為 null]\n${contextRef}`
+        text: `${actionPrefix}${userText}\n\n[系統提示：以下為與此語境最相近且本次尚未用過的公案參考，請只化用其智慧、勿貼出公案故事全文，亦勿重複本輪已用公案]\n${contextRef}`
       }
     ]
   });
@@ -221,11 +233,11 @@ module.exports = async function handler(req, res) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         system_instruction: {
-          parts: [{ text: buildSystemInstruction(seenKoanIds) }]
+          parts: [{ text: buildSystemInstruction(sessionUsedKoanIds, seenKoanIds) }]
         },
         contents,
         generationConfig: {
-          temperature: 0.88,
+          temperature: 0.9,
           topP: 0.94,
           responseMimeType: "application/json"
         }
@@ -256,8 +268,15 @@ module.exports = async function handler(req, res) {
 
     const parsed = JSON.parse(stripCodeFences(rawText));
     const rawKoanId = parsed ? parsed.koan_id : null;
-    const validKoanId =
-      rawKoanId && ZEN_KOANS.some((k) => k.id === rawKoanId) ? rawKoanId : null;
+    const usedSet = new Set(sessionUsedKoanIds);
+    const matchedObj = rawKoanId ? ZEN_KOANS.find((k) => k.id === rawKoanId) : null;
+    const explicitlyRequested = matchedObj && userText.includes(matchedObj.title);
+
+    let validKoanId = matchedObj ? matchedObj.id : null;
+    if (validKoanId && usedSet.has(validKoanId) && !explicitlyRequested) {
+      const freshCandidate = topKoans.find((k) => !usedSet.has(k.id));
+      validKoanId = freshCandidate ? freshCandidate.id : null;
+    }
     const mood = ALLOWED_MOODS.includes(parsed && parsed.mood) ? parsed.mood : "calm";
     const reply =
       parsed && typeof parsed.reply === "string" && parsed.reply.trim()
